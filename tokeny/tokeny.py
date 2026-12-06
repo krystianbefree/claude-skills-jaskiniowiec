@@ -84,7 +84,7 @@ def zbierz(od: dt.datetime):
     tury = {}  # (sesja, id zapytania) -> dane tury
     sesje = collections.defaultdict(lambda: {"projekt": "?", "start": None, "polecenie": None, "wejscie": set()})
     uzyte_skille = collections.Counter()
-    lista_skilli = (None, "")  # (czas, treść) najnowszej listy skilli
+    listy_skilli = []  # (czas, czy pełna lista, treść)
 
     pliki = list(katalog_projektow().rglob("*.jsonl"))
     if not pliki:
@@ -147,10 +147,14 @@ def zbierz(od: dt.datetime):
                 elif typ == "attachment":
                     zal = o.get("attachment") or {}
                     if zal.get("type") == "skill_listing" and zal.get("content"):
-                        if lista_skilli[0] is None or kiedy > lista_skilli[0]:
-                            lista_skilli = (kiedy, zal["content"])
+                        listy_skilli.append((kiedy, bool(zal.get("isInitial")), zal["content"]))
 
-    return tury, sesje, uzyte_skille, lista_skilli[1]
+    # Najnowsza pełna lista skilli plus późniejsze dopiski (nowo dodane skille).
+    listy_skilli.sort(key=lambda x: x[0])
+    pelne = [i for i, (_, pelna, _) in enumerate(listy_skilli) if pelna]
+    start = pelne[-1] if pelne else 0
+    lista_skilli = "\n".join(tresc for _, _, tresc in listy_skilli[start:])
+    return tury, sesje, uzyte_skille, lista_skilli
 
 
 def wlasne_skille() -> set:
